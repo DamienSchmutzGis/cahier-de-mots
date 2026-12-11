@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mon cahier de mots</title>
+<meta name="claude:search" content="Application pour enfants qui apprennent à écrire des mots de vocabulaire au stylet sur tablette. Chaque mot est illustré par un petit dessin cartoon et s'écrit sur une page de cahier d'écolier lignée, en repassant un modèle en écriture scolaire. L'app vérifie le mot écrit et demande de le réécrire s'il est faux. Un espace parents permet d'ajouter les mots de la semaine avec un dessin, un emoji ou une photo.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Playwrite+CH:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion : un enfant de 4H, joyeux mais calme pour se concentrer
+   IDEA le cahier d'écolier à lignes Seyès posé sur un pupitre jaune
+   PICTURE la page de cahier géante où l'enfant écrit, avec le dessin du mot à côté
+   COLOUR jaune crayon #ffd84d, papier blanc, lignes bleues, marge rouge, encre bleu nuit
+   TYPE Fredoka pour l'interface + Playwrite CH (écriture scolaire suisse) pour le modèle
+   LAYOUT laptop : dessin à gauche, cahier à droite, boutons dessous ; téléphone : dessin réduit, cahier, boutons */
+:root{color-scheme:light;--desk:#ffd84d;--desk2:#ffc425;--paper:#fffdf7;--line:#a9c8ec;--line2:#6f9fd8;--marge:#e5484d;--ink:#1b2a6b;--soft:#5b6694;--ok:#2e9e5b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:17px/1.4 Fredoka,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.app{min-height:100%;display:grid;grid-template-rows:auto 1fr;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));padding-block:14px 20px;gap:14px;max-width:1240px;margin:0 auto}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(26px,3.4vw,36px);font-weight:700;line-height:1.05;letter-spacing:-.02em;flex:1 1 auto}
+.prog{display:flex;gap:6px;flex-wrap:wrap}
+.prog i{width:26px;height:26px;border-radius:50%;background:#fff6;border:3px solid var(--ink);display:grid;place-items:center}
+.prog i.cur{background:#fff}
+.prog i.ok{background:var(--ok);border-color:var(--ok)}
+.prog i.ok::after{content:"";width:10px;height:6px;border:3px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.round{width:48px;height:48px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center}
+.round svg{width:26px;height:26px}
+main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){main{grid-template-columns:minmax(0,.75fr) minmax(0,2fr);align-items:stretch}}
+.carte{background:#fff;border:4px solid var(--ink);border-radius:26px;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;box-shadow:0 6px 0 var(--desk2)}
+.illus{width:100%;max-width:300px;aspect-ratio:1;display:grid;place-items:center}
+.illus svg,.illus img{width:100%;height:100%;object-fit:contain;border-radius:18px}
+.emo{font-size:clamp(90px,14vw,170px);line-height:1}
+.lettre{width:80%;aspect-ratio:1;border-radius:50%;background:var(--desk);display:grid;place-items:center;font-size:110px;font-weight:700}
+.mot{font-size:clamp(34px,4.4vw,52px);font-weight:600;letter-spacing:.02em}
+.ecouter{display:flex;align-items:center;gap:8px;background:var(--desk);border:3px solid var(--ink);border-radius:999px;padding:8px 18px;font-weight:600;min-height:48px}
+.ecouter svg{width:22px;height:22px}
+.cahier{display:grid;grid-template-rows:1fr auto;gap:12px}
+.pad{position:relative;background:var(--paper);border-radius:14px 26px 26px 14px;height:clamp(250px,52vh,520px);box-shadow:0 6px 0 var(--desk2),inset 10px 0 0 #f1ead6;border:4px solid var(--ink);overflow:hidden;touch-action:none}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%}
+.bravo{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.bravo b{font-size:clamp(40px,7vw,80px);color:var(--ok);background:#fff;border:5px solid var(--ok);border-radius:30px;padding:6px 30px;transform:rotate(-4deg);animation:pop .5s ease-out}
+.bravo b.non{color:var(--marge);border-color:var(--marge);font-size:clamp(28px,5vw,54px);text-align:center}
+.bravo b small{display:block;font-size:.45em;color:var(--ink);margin-top:4px}
+@keyframes pop{from{transform:scale(.3) rotate(-20deg);opacity:0}to{transform:scale(1) rotate(-4deg);opacity:1}}
+@media(prefers-reduced-motion:reduce){.bravo b{animation:none}}
+.propose{position:absolute;inset:0;display:grid;place-items:center;background:#fffdf7d9;padding:16px}
+.propose.bas{place-items:start center;background:transparent;pointer-events:none;padding:8px}
+.propose.bas .bulle{pointer-events:auto;padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;max-width:none;animation:none}
+.propose.bas .bulle b{font-size:clamp(18px,2.4vw,24px)}
+.propose.bas #propTxt,.propose.bas .essais{display:none}
+.propose.bas .btn{min-height:44px}
+.bulle{background:#fff;border:4px solid var(--ink);border-radius:26px;padding:18px 22px;max-width:540px;text-align:center;display:grid;gap:12px;box-shadow:0 6px 0 var(--desk2);animation:pop .4s ease-out}
+.bulle b{font-size:clamp(26px,4vw,40px);line-height:1.1;color:var(--marge)}
+.bulle b.aide{color:var(--ink)}
+.bulle p{margin:0;font-size:19px}
+.propBtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.essais{display:flex;gap:8px;justify-content:center}
+.essais i{width:18px;height:18px;border-radius:50%;border:3px solid var(--marge)}
+.essais i.x{background:var(--marge)}
+@media(prefers-reduced-motion:reduce){.bulle{animation:none}}
+.outils{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:52px;padding:0 20px;border-radius:16px;background:#fff;border:3px solid var(--ink);font-weight:600;display:flex;align-items:center;gap:8px;box-shadow:0 4px 0 var(--ink)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.btn svg{width:22px;height:22px}
+.btn.go{background:var(--ok);color:#fff;border-color:#1d6b3c;box-shadow:0 4px 0 #1d6b3c}
+.btn.on{background:var(--ink);color:#fff}
+.couleurs{display:flex;gap:8px;margin-inline:auto}
+.couleurs button{width:40px;height:40px;border-radius:50%;border:4px solid #fff;outline:3px solid transparent}
+.couleurs button.sel{outline-color:var(--ink)}
+.fl{margin-left:auto;display:flex;gap:10px}
+@media(max-width:600px){.couleurs{margin-inline:0;order:-1;width:100%}.btn{padding:0 14px}.btn span{display:none}.btn.go span{display:inline}.fl{margin-left:0}.illus{max-width:150px}.carte{flex-direction:row;padding:10px}}
+/* Espace parents */
+.parents{position:fixed;inset:0;background:#1b2a6bcc;display:grid;place-items:start center;overflow:auto;padding:max(16px,env(safe-area-inset-top,0px)) 16px 16px;z-index:5}
+.panneau{background:#fff;border-radius:24px;padding:22px;width:min(640px,100%);display:grid;gap:14px}
+.panneau h2{margin:0;font-size:28px;line-height:1.1}
+.panneau label{font-weight:600;display:grid;gap:6px}
+.panneau input[type=text]{font:inherit;font-size:18px;padding:12px;border:3px solid var(--ink);border-radius:12px;width:100%}
+.ill{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
+@media(max-width:560px){.ill{grid-template-columns:minmax(0,1fr)}}
+#croquis{width:100%;aspect-ratio:3/2;border:3px dashed var(--line2);border-radius:14px;background:var(--paper);touch-action:none}
+.petit{font-size:14px;color:var(--soft)}
+.reglage{display:grid;gap:10px;background:#f2f5ff;border-radius:16px;padding:14px}
+.panneau label.sw{display:flex;align-items:center;gap:12px}
+.sw input{width:26px;height:26px;flex:none;accent-color:var(--ink)}
+.liste{display:flex;flex-wrap:wrap;gap:8px}
+.liste span{display:flex;align-items:center;gap:6px;background:#f2f5ff;border-radius:999px;padding:4px 6px 4px 14px;font-weight:600}
+.liste button{width:30px;height:30px;border-radius:50%;background:#fff;font-weight:700;color:var(--marge)}
+.confirm{background:#fff1f1;border:3px solid var(--marge);border-radius:14px;padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.statut{min-height:1.4em;color:var(--ok);font-weight:600}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header>
+    <h1>Mon cahier de mots</h1>
+    <div class="prog" id="prog" aria-label="Progression"></div>
+    <button class="round" id="ouvrirParents" aria-label="Espace parents"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+  </header>
+  <main>
+    <section class="carte">
+      <div class="illus" id="illus"></div>
+      <div>
+        <div class="mot" id="mot"></div>
+        <button class="ecouter" id="ecouter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8q3 4 0 8"/></svg>Écouter</button>
+      </div>
+    </section>
+    <section class="cahier">
+      <div class="pad" id="pad">
+        <canvas id="guide"></canvas><canvas id="encre"></canvas>
+        <div class="bravo" id="bravo" hidden><b id="bravoTxt">Bravo !</b></div>
+        <div class="propose" id="propose" hidden><div class="bulle"><b id="propTitre"></b><div class="essais" id="propEssais"></div><p id="propTxt"></p><div class="propBtns" id="propBtns"></div></div></div>
+      </div>
+      <div class="outils">
+        <button class="btn" id="effacer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M14 4l6 6-9 9H5l-2-2z"/><path d="M9 9l6 6"/></svg><span>Effacer</span></button>
+        <button class="btn" id="annuler"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 5L3 10l5 5"/><path d="M3 10h11a6 6 0 010 12h-3"/></svg><span>Retour</span></button>
+        <button class="btn on" id="modele"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Aide</span></button>
+        <div class="couleurs" id="couleurs"></div>
+        <div class="fl">
+          <button class="btn" id="prec" aria-label="Mot précédent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <button class="btn go" id="fini"><span>J'ai fini !</span></button>
+          <button class="btn" id="suiv" aria-label="Mot suivant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<section class="parents" id="parents" hidden>
+  <div class="panneau">
+    <h2>Espace parents</h2>
+    <div class="reglage"><b>Aide à l'écriture</b>
+      <label class="sw"><input type="checkbox" id="optAide"> Afficher l'aide dès le début (sinon, elle est proposée après une erreur)</label>
+      <label class="sw"><input type="checkbox" id="optBouton"> L'enfant peut activer ou couper l'aide lui-même</label>
+      <label>Qui aide l'enfant après 2 essais ? <input type="text" id="optNom" placeholder="Micha" autocomplete="off"></label>
+    </div>
+    <label>Nouveau mot <input type="text" id="nvMot" placeholder="par exemple : poisson" autocomplete="off"></label>
+    <div class="ill">
+      <div><b>Dessine l'illustration</b><canvas id="croquis" width="360" height="240"></canvas>
+        <button class="btn" id="effCroquis" style="min-height:40px;margin-top:6px">Effacer le dessin</button></div>
+      <div style="display:grid;gap:10px;align-content:start">
+        <label>ou un emoji <input type="text" id="nvEmoji" placeholder="🐟" maxlength="4"></label>
+        <label>ou une photo <input type="file" id="nvPhoto" accept="image/*"></label>
+        <p class="petit">Sans rien choisir, l'app cherche une image sur Internet.</p>
+      </div>
+    </div>
+    <button class="btn go" id="ajouter"><span>Ajouter le mot</span></button>
+    <div class="statut" id="statut"></div>
+    <b>Mots de la semaine</b>
+    <div class="liste" id="liste"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px">
+      <button class="btn" id="semaine">Nouvelle semaine</button>
+      <button class="btn" id="fermer" style="margin-left:auto">Fermer</button>
+    </div>
+    <div class="confirm" id="confirm" hidden>Effacer tous les mots de la liste ?
+      <button class="btn" id="oui" style="border-color:var(--marge)">Oui, tout effacer</button><button class="btn" id="non">Non</button></div>
+  </div>
+</section>
+
+<script>
+{
+const C='stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
+const SVG={
+chat:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="190" rx="62" ry="7" fill="#1b2a6b22"/><g ${C}><path d="M148 172q44-8 34-58" fill="none" stroke="#e07a1c" stroke-width="14"/><ellipse cx="100" cy="144" rx="52" ry="44" fill="#f5973a"/><ellipse cx="100" cy="154" rx="26" ry="28" fill="#ffd9a8"/><path d="M62 66 58 22 94 48Z M138 66 142 22 106 48Z" fill="#f5973a"/><circle cx="100" cy="84" r="44" fill="#f5973a"/><path d="M100 42v12M90 44l2 10M110 44l-2 10" fill="none" stroke="#c9600c"/><circle cx="84" cy="82" r="7" fill="#1b2a6b"/><circle cx="116" cy="82" r="7" fill="#1b2a6b"/><path d="M94 96h12l-6 7z" fill="#f06a8a"/><path d="M100 103q-6 8-13 4M100 103q6 8 13 4" fill="none"/><path d="M70 98H44M70 106l-24 6M130 98h26M130 106l24 6" fill="none" stroke-width="3"/><ellipse cx="80" cy="184" rx="15" ry="8" fill="#f5973a"/><ellipse cx="120" cy="184" rx="15" ry="8" fill="#f5973a"/></g><circle cx="86" cy="79" r="2.5" fill="#fff"/><circle cx="118" cy="79" r="2.5" fill="#fff"/><circle cx="74" cy="96" r="6" fill="#ff8fa3" opacity=".6"/><circle cx="126" cy="96" r="6" fill="#ff8fa3" opacity=".6"/></svg>`,
+lune:`<svg viewBox="0 0 200 200"><rect width="200" height="200" rx="34" fill="#24306e"/><g fill="#ffd84d"><path d="M150 40l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/><path d="M165 120l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/><circle cx="130" cy="165" r="4"/><circle cx="175" cy="80" r="3"/></g><g ${C}><path d="M120 30a75 75 0 1 0 0 140a85 85 0 1 1 0-140z" fill="#ffd84d"/><path d="M45 92q8 7 16 0" fill="none"/><path d="M40 122q14 12 28 0" fill="none"/></g><circle cx="38" cy="106" r="7" fill="#ff8fa3" opacity=".6"/></svg>`,
+pomme:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="188" rx="58" ry="7" fill="#1b2a6b22"/><g ${C}><path d="M100 62q-2-22 10-36" fill="none" stroke="#7a4a1f" stroke-width="7"/><path d="M100 62c-20-18-72-14-72 42 0 52 42 84 72 72 30 12 72-20 72-72 0-56-52-60-72-42z" fill="#e63946"/><path d="M110 42q32-24 52-4-26 22-52 4z" fill="#5cb85c"/><circle cx="82" cy="108" r="6" fill="#1b2a6b"/><circle cx="118" cy="108" r="6" fill="#1b2a6b"/><path d="M86 128q14 12 28 0" fill="none"/></g><ellipse cx="58" cy="98" rx="8" ry="16" fill="#fff9" transform="rotate(20 58 98)"/><circle cx="72" cy="124" r="7" fill="#ffb3c1" opacity=".7"/><circle cx="128" cy="124" r="7" fill="#ffb3c1" opacity=".7"/></svg>`,
+velo:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="182" rx="80" ry="6" fill="#1b2a6b22"/><g ${C} fill="none"><circle cx="52" cy="135" r="38" stroke-width="9"/><circle cx="148" cy="135" r="38" stroke-width="9"/><path d="M52 97v76M14 135h76M148 97v76M110 135h76" stroke-width="2"/><path d="M52 135h43L80 80zM80 80l52 2L95 135M132 82l16 53" stroke="#e5484d" stroke-width="8"/><path d="M66 72h28" stroke-width="9"/><path d="M128 70h18q8 0 8 9" stroke-width="6"/><circle cx="95" cy="135" r="7" fill="#ffd84d"/></g></svg>`,
+maison:`<svg viewBox="0 0 200 200"><circle cx="150" cy="30" r="9" fill="#cfd6e6"/><circle cx="160" cy="16" r="6" fill="#cfd6e6"/><rect x="10" y="174" width="180" height="14" rx="7" fill="#7cc46a"/><g ${C}><rect x="128" y="46" width="18" height="36" fill="#b5563a"/><rect x="45" y="96" width="110" height="80" fill="#ffe9b0"/><path d="M32 102 100 40l68 62z" fill="#e5484d"/><rect x="86" y="128" width="28" height="48" rx="12" fill="#4a90e2"/><rect x="54" y="112" width="24" height="24" fill="#bfe3ff"/><rect x="122" y="112" width="24" height="24" fill="#bfe3ff"/><path d="M66 112v24M54 124h24M134 112v24M122 124h24" fill="none" stroke-width="3"/></g><circle cx="108" cy="154" r="3" fill="#1b2a6b"/></svg>`,
+arbre:`<svg viewBox="0 0 200 200"><ellipse cx="100" cy="186" rx="60" ry="7" fill="#1b2a6b22"/><path d="M88 186l4-70h16l4 70z" fill="#8b5a2b" stroke="#1b2a6b" stroke-width="4" stroke-linejoin="round"/><g fill="#1b2a6b"><circle cx="100" cy="70" r="49"/><circle cx="62" cy="100" r="39"/><circle cx="138" cy="100" r="39"/><circle cx="100" cy="112" r="44"/></g><g fill="#4caf50"><circle cx="100" cy="70" r="45"/><circle cx="62" cy="100" r="35"/><circle cx="138" cy="100" r="35"/><circle cx="100" cy="112" r="40"/></g><g fill="#e63946" stroke="#1b2a6b" stroke-width="3"><circle cx="80" cy="66" r="8"/><circle cx="122" cy="84" r="8"/><circle cx="66" cy="112" r="8"/><circle cx="110" cy="124" r="8"/><circle cx="138" cy="112" r="7"/></g></svg>`};
+const DEF=[["chat","svg:chat"],["lune","svg:lune"],["pomme","svg:pomme"],["vélo","svg:velo"],["maison","svg:maison"],["arbre","svg:arbre"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let mots;
+try{mots=JSON.parse(localStorage.getItem('cahier-mots'))}catch(e){}
+if(!Array.isArray(mots)||!mots.length) mots=DEF.map(([m,img])=>({m,img,ok:false}));
+const sauver=()=>{try{localStorage.setItem('cahier-mots',JSON.stringify(mots))}catch(e){}};
+let reg={aide:false,bouton:true,nom:'Micha'};
+try{Object.assign(reg,JSON.parse(localStorage.getItem('cahier-reglages-v2'))||{})}catch(err){}
+const sauverReg=()=>{try{localStorage.setItem('cahier-reglages-v2',JSON.stringify(reg))}catch(err){}};
+const ESSAIS_MAX=2;
+let essais=0,correction=false,i=0,modele=reg.aide,couleur='#1b2a6b',traits=[],stylet=false;
+
+function visuel(v,m){
+  if(!v) return `<div class="lettre">${esc((m||'?')[0].toUpperCase())}</div>`;
+  if(v.startsWith('svg:')) return SVG[v.slice(4)]||'';
+  if(v.startsWith('data:')||v.startsWith('http')) return `<img src="${esc(v)}" alt="">`;
+  return `<span class="emo">${esc(v)}</span>`;
+}
+function afficher(){
+  if(!mots.length){$('illus').innerHTML=visuel('','?');$('mot').textContent='Aucun mot';traits=[];dessinerGuide();redessiner();majProg();return}
+  i=(i+mots.length)%mots.length;
+  $('illus').innerHTML=visuel(mots[i].img,mots[i].m);
+  $('mot').textContent=mots[i].m;
+  traits=[];$('bravo').hidden=true;$('propose').hidden=true;clearTimeout(minuteur);
+  essais=0;correction=false;modele=reg.aide;
+  majProg();appliquerAide();redessiner();
+}
+function majProg(){$('prog').innerHTML=mots.map((w,k)=>`<i class="${w.ok?'ok':''} ${k===i?'cur':''}"></i>`).join('')}
+
+/* Page de cahier Seyès + modèle */
+const pad=$('pad'),g=$('guide'),e=$('encre'),gx=g.getContext('2d'),ex=e.getContext('2d');
+let W=0,H=0,dpr=1,geo=null,minuteur=0,verif=false;
+/* Seuils de la vérification en mode modèle (0 à 1) : plus haut = plus exigeant */
+const SEUIL={rappel:.6,precision:.7};
+function taille(){
+  dpr=window.devicePixelRatio||1;W=pad.clientWidth;H=pad.clientHeight;
+  for(const c of [g,e]){c.width=W*dpr;c.height=H*dpr}
+  gx.setTransform(dpr,0,0,dpr,0,0);ex.setTransform(dpr,0,0,dpr,0,0);
+  dessinerGuide();redessiner();
+}
+function dessinerGuide(){
+  if(!W) return;
+  gx.clearRect(0,0,W,H);
+  const u=H/12,marge=Math.min(70,W*.1),base=u*8;
+  for(let k=1;k<12;k++){
+    const y=Math.round(k*u)+.5,fort=(k-8)%4===0;
+    gx.strokeStyle=fort?'#6f9fd8':'#c4daf2';gx.lineWidth=fort?1.6:1;
+    gx.beginPath();gx.moveTo(0,y);gx.lineTo(W,y);gx.stroke();
+  }
+  gx.strokeStyle='#e5484d';gx.lineWidth=2;gx.beginPath();gx.moveTo(marge,0);gx.lineTo(marge,H);gx.stroke();
+  if(!mots.length) return;
+  let fs=u*4.4;
+  const police=s=>`${s}px "Playwrite CH", cursive`;
+  gx.font=police(fs);
+  const dispo=W-marge-40,w=gx.measureText(mots[i].m).width;
+  if(w>dispo){fs*=dispo/w;gx.font=police(fs)}
+  geo={fs,x:marge+20,base};
+  if(!modele&&!correction) return;
+  gx.fillStyle=modele?'#cdd6ee':'#bfe6cc';gx.textBaseline='alphabetic';
+  gx.fillText(mots[i].m,marge+20,base);
+  gx.fillStyle='#2e9e5b';gx.beginPath();gx.arc(marge+20,base-u*.4,6,0,7);gx.fill();
+}
+/* Encre : stylet avec pression, la paume est ignorée dès qu'un stylet est vu */
+function redessiner(){
+  ex.clearRect(0,0,W,H);
+  for(const t of traits) tracer(t,0);
+}
+function tracer(t,depuis){
+  ex.strokeStyle=t.c;ex.lineCap='round';ex.lineJoin='round';
+  for(let k=Math.max(1,depuis);k<t.p.length;k++){
+    const a=t.p[k-1],b=t.p[k];
+    ex.lineWidth=Math.max(3,Math.min(11,(b[2]||.5)*14))*(H/400);
+    ex.beginPath();ex.moveTo(a[0]*W,a[1]*H);ex.lineTo(b[0]*W,b[1]*H);ex.stroke();
+  }
+}
+let courant=null;
+const pt=ev=>{const r=e.getBoundingClientRect();return[(ev.clientX-r.left)/r.width,(ev.clientY-r.top)/r.height,ev.pointerType==='pen'?ev.pressure:.55,Math.round(ev.timeStamp)]};
+e.addEventListener('pointerdown',ev=>{
+  if(ev.pointerType==='pen') stylet=true;
+  if(stylet&&ev.pointerType==='touch') return;
+  e.setPointerCapture(ev.pointerId);courant={c:couleur,p:[pt(ev)]};traits.push(courant);
+});
+e.addEventListener('pointermove',ev=>{
+  if(!courant) return;
+  const evs=ev.getCoalescedEvents?ev.getCoalescedEvents():[ev];
+  const n=courant.p.length;for(const c of evs) courant.p.push(pt(c));
+  tracer(courant,n);
+});
+const fin=()=>courant=null;
+e.addEventListener('pointerup',fin);e.addEventListener('pointercancel',fin);
+
+$('effacer').onclick=()=>{traits=[];redessiner()};
+$('annuler').onclick=()=>{traits.pop();redessiner()};
+/* Sans aide, le mot n'est écrit nulle part : l'enfant s'aide du dessin et du bouton Écouter */
+function appliquerAide(){$('modele').classList.toggle('on',modele);$('modele').hidden=!reg.bouton;$('mot').style.visibility=modele?'visible':'hidden';dessinerGuide()}
+$('modele').onclick=()=>{modele=!modele;appliquerAide()};
+$('optAide').onchange=ev=>{reg.aide=ev.target.checked;modele=reg.aide;sauverReg();appliquerAide()};
+$('optBouton').onchange=ev=>{reg.bouton=ev.target.checked;sauverReg();appliquerAide()};
+$('prec').onclick=()=>{i--;afficher()};
+$('suiv').onclick=()=>{i++;afficher()};
+/* Vérification 1 (avec modèle) : l'encre doit couvrir les lettres grises sans trop en sortir */
+function couverture(){
+  const s=.25,w=Math.ceil(W*s),h=Math.ceil(H*s);
+  const mk=()=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.scale(s,s);return x};
+  const T=mk(),Td=mk(),I=mk(),Id=mk();
+  const px=q=>[q[0]*W,q[1]*H];
+  for(const [x,ep] of [[T,0],[Td,H/18]]){x.font=`${geo.fs}px "Playwrite CH", cursive`;x.fillStyle=x.strokeStyle='#000';x.lineJoin='round';x.fillText(mots[i].m,geo.x,geo.base);if(ep){x.lineWidth=ep;x.strokeText(mots[i].m,geo.x,geo.base)}}
+  for(const [x,ep] of [[I,H/80],[Id,H/22]]){x.strokeStyle='#000';x.lineCap=x.lineJoin='round';x.lineWidth=ep;for(const t of traits){x.beginPath();t.p.forEach((q,k)=>{const[a,b]=px(q);k?x.lineTo(a,b):x.moveTo(a,b)});x.stroke()}}
+  const d=x=>x.getImageData(0,0,w,h).data;
+  const t=d(T),td=d(Td),a=d(I),ad=d(Id);let nT=0,okT=0,nI=0,okI=0;
+  for(let k=3;k<t.length;k+=4){if(t[k]>100){nT++;if(ad[k]>100)okT++}if(a[k]>100){nI++;if(td[k]>100)okI++}}
+  return{rappel:nT?okT/nT:0,precision:nI?okI/nI:0};
+}
+/* Vérification 2 (sans modèle) : reconnaissance d'écriture manuscrite en ligne */
+async function reconnaitre(){
+  const ink=traits.map(t=>[t.p.map(q=>Math.round(q[0]*W)),t.p.map(q=>Math.round(q[1]*H)),t.p.map(q=>q[3]||0)]);
+  const r=await fetch('https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8',{method:'POST',signal:AbortSignal.timeout(5000),headers:{'Content-Type':'application/json'},body:JSON.stringify({options:'enable_pre_space',requests:[{writing_guide:{writing_area_width:Math.round(W),writing_area_height:Math.round(H)},ink,language:'fr'}]})});
+  const j=await r.json();
+  if(j[0]!=='SUCCESS') throw new Error('reco');
+  return j[1][0][1];
+}
+const sansAccent=s=>s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/\s+/g,'');
+function montrer(ok,petit,garder){
+  const b=$('bravoTxt');b.className=ok?'':'non';
+  b.innerHTML=(ok?'Bravo !':'Essaie encore !')+(petit?`<small>${esc(petit)}</small>`:'');
+  $('bravo').hidden=true;void b.offsetWidth;$('bravo').hidden=false;
+  clearTimeout(minuteur);
+  minuteur=setTimeout(()=>{$('bravo').hidden=true;if(ok){i++;afficher()}else if(!garder){traits=[];redessiner()}},ok?1300:2400);
+}
+/* Bulle de proposition après une erreur */
+function proposer(titre,txt,boutons,classe){
+  $('propTitre').textContent=titre;$('propTitre').className=classe||'';
+  $('propTxt').textContent=txt;
+  $('propEssais').innerHTML=Array.from({length:ESSAIS_MAX},(_,k)=>`<i class="${k<essais?'x':''}"></i>`).join('');
+  $('propBtns').innerHTML=boutons.map((b,k)=>`<button class="btn ${b.go?'go':''}" data-k="${k}"><span>${esc(b.t)}</span></button>`).join('');
+  $('propBtns').onclick=ev=>{const x=ev.target.closest('button');if(!x)return;$('propose').hidden=true;boutons[+x.dataset.k].f()};
+  $('propose').classList.remove('bas');$('propose').hidden=false;
+}
+function reessayer(avecAide){traits=[];redessiner();correction=false;modele=avecAide;appliquerAide()}
+function reussite(){mots[i].ok=true;sauver();majProg();montrer(true)}
+function echec(){
+  essais++;
+  if(essais>=ESSAIS_MAX){
+    proposer(`Demande de l'aide à ${reg.nom}`,'Montre ton mot. Vous pouvez le refaire ensemble.',[{t:'On recommence',go:1,f:()=>{essais=0;reessayer(true)}}],'aide');
+    return;
+  }
+  const reste=ESSAIS_MAX-essais;
+  const btns=[{t:'Réessayer avec l\'aide',go:1,f:()=>reessayer(true)}];
+  if(reg.bouton) btns.push({t:'Réessayer sans l\'aide',f:()=>reessayer(false)});
+  proposer('Ce n\'est pas encore ça',`Utilise l'aide et réessaie. Il te reste ${reste} essai${reste>1?'s':''}.`,btns);
+}
+$('fini').onclick=async()=>{
+  if(!mots.length||verif) return;
+  if(!traits.length){montrer(false,'Écris d\'abord le mot.',true);return}
+  verif=true;const lab=$('fini').querySelector('span');lab.textContent='Je vérifie…';
+  /* Quand l'enfant a fini, le mot modèle apparaît sous son écriture pour comparer */
+  if(!modele){correction=true;dessinerGuide()}
+  let bon=null;
+  try{
+    if(modele){const c=couverture();bon=c.rappel>=SEUIL.rappel&&c.precision>=SEUIL.precision}
+    else{const cand=await reconnaitre();bon=cand.slice(0,3).some(x=>sansAccent(x)===sansAccent(mots[i].m))}
+  }catch(err){bon=null}
+  verif=false;lab.textContent="J'ai fini !";
+  if(bon){reussite();return}
+  if(bon===null){
+    /* Pas de vérification automatique possible : l'enfant compare lui-même avec le modèle en vert */
+    proposer('Compare avec le mot vert : c\'est pareil ?','Le bon mot est écrit en vert sous ton écriture.',[{t:'Oui',go:1,f:reussite},{t:'Non',f:echec}],'aide');
+    $('propose').classList.add('bas');
+    return;
+  }
+  echec();
+};
+$('ecouter').onclick=()=>{try{const s=new SpeechSynthesisUtterance(mots[i].m);s.lang='fr-CH';s.rate=.8;speechSynthesis.cancel();speechSynthesis.speak(s)}catch(err){}};
+$('couleurs').innerHTML=['#1b2a6b','#e5484d','#2e9e5b','#8e44ad'].map(c=>`<button style="background:${c}" data-c="${c}" aria-label="Couleur"></button>`).join('');
+$('couleurs').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;couleur=b.dataset.c;[...$('couleurs').children].forEach(x=>x.classList.toggle('sel',x===b))};
+$('couleurs').firstChild.classList.add('sel');
+
+/* Espace parents */
+const cq=$('croquis'),cx=cq.getContext('2d');let crayon=false,vide=true;
+cx.lineWidth=5;cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle='#1b2a6b';
+const cpt=ev=>{const r=cq.getBoundingClientRect();return[(ev.clientX-r.left)*cq.width/r.width,(ev.clientY-r.top)*cq.height/r.height]};
+cq.addEventListener('pointerdown',ev=>{crayon=true;vide=false;cq.setPointerCapture(ev.pointerId);const[x,y]=cpt(ev);cx.beginPath();cx.moveTo(x,y)});
+cq.addEventListener('pointermove',ev=>{if(!crayon)return;const[x,y]=cpt(ev);cx.lineTo(x,y);cx.stroke()});
+cq.addEventListener('pointerup',()=>crayon=false);
+const effCroquis=()=>{cx.clearRect(0,0,cq.width,cq.height);vide=true};
+$('effCroquis').onclick=effCroquis;
+
+function reduire(f){return new Promise(ok=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8))};im.src=r.result};r.readAsDataURL(f)})}
+async function trouverImage(m){
+  try{const r=await(await fetch('https://fr.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(m))).json();if(r.thumbnail)return r.thumbnail.source}catch(err){}
+  return '';
+}
+function liste(){
+  $('liste').innerHTML=mots.map((w,k)=>`<span>${esc(w.m)}<button data-k="${k}" aria-label="Supprimer">×</button></span>`).join('')||'<span class="petit">La liste est vide.</span>';
+}
+$('liste').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;mots.splice(+b.dataset.k,1);sauver();liste();i=0;afficher()};
+$('ajouter').onclick=async()=>{
+  const m=$('nvMot').value.trim();if(!m){$('statut').textContent='Écris d\'abord le mot.';return}
+  const f=$('nvPhoto').files[0];
+  let img=f?await reduire(f):(!vide?cq.toDataURL('image/png'):$('nvEmoji').value.trim());
+  if(!img){$('statut').textContent='Recherche d\'une image…';img=await trouverImage(m)}
+  mots.push({m,img,ok:false});sauver();
+  $('statut').textContent=`« ${m} » est ajouté${img?'':' (sans image trouvée, la première lettre sera affichée)'}.`;
+  $('nvMot').value='';$('nvEmoji').value='';$('nvPhoto').value='';effCroquis();liste();majProg();
+};
+$('optNom').onchange=ev=>{reg.nom=ev.target.value.trim()||'Micha';sauverReg()};
+$('ouvrirParents').onclick=()=>{liste();$('optAide').checked=reg.aide;$('optBouton').checked=reg.bouton;$('optNom').value=reg.nom;$('statut').textContent='';$('parents').hidden=false};
+$('fermer').onclick=()=>{$('parents').hidden=true;$('confirm').hidden=true;afficher()};
+$('semaine').onclick=()=>$('confirm').hidden=false;
+$('non').onclick=()=>$('confirm').hidden=true;
+$('oui').onclick=()=>{mots=[];sauver();liste();$('confirm').hidden=true;i=0;$('statut').textContent='Liste vidée. Ajoute les mots de la nouvelle semaine.'};
+
+const ro=new ResizeObserver(taille);ro.observe(pad);
+afficher();appliquerAide();
+document.fonts.load('40px "Playwrite CH"').then(dessinerGuide).catch(()=>{});
+}
+</script>
+</body>
+</html>
